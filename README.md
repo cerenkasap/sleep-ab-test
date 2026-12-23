@@ -1,109 +1,77 @@
-# Sleep Health A/B Testing Project
+# Sleep duration and health: an observational analysis
 
-A data science project analyzing the impact of **sleep duration** on health outcomes using real-world lifestyle data. We conduct **exploratory data analysis (EDA)** and apply **A/B testing** to investigate correlations and statistically significant differences across groups.
+Do people who sleep longer report less stress, and does the gap survive once you account for age, gender, occupation and BMI? This project answers that with effect sizes, confounder adjustment and a check for repeated records.
 
----
+**Result:** in this dataset, each extra hour of sleep goes with a stress score 1.9 points lower (95% CI 1.7 to 2.1), and adjusting for age, gender and occupation barely changes that. The heart rate gap shrinks from 3.2 to 1.9 bpm per hour once BMI is included as well.
 
-##  Project Summary
+The data is synthetic and nobody was assigned to a sleep duration, so these are associations within a practice dataset. They are not evidence that sleeping more improves health.
 
--  Cleaned and analyzed a dataset of 374 individuals
--  Explored trends using histograms, pie charts, and correlation heatmaps
--  Applied **Welch's t-test** to compare health outcomes between:
-  - **Treatment group**: Sleep ≥ median hours
-  - **Control group**: Sleep < median hours
+![Association per extra hour of sleep, with and without adjustment](images/adjusted_estimates.png)
 
----
-## Sample EDA Visuals
+## Results
 
-### Sleep Duration Distribution
-<img src="images/sleep_duration_dist.png" width="500">
+Difference in each outcome per extra hour of sleep, with 95% confidence intervals, for the 132 unique profiles:
 
-### Stress Level Distribution
-<img src="images/stress_level_bar.png" width="500">
+| Outcome | Unadjusted | Adjusted for age, gender, occupation | Also adjusted for BMI |
+|---|---|---|---|
+| Stress level (points) | -1.86 (-2.03 to -1.69) | -1.89 (-2.09 to -1.70) | -1.90 (-2.13 to -1.67) |
+| Heart rate (bpm) | -3.19 (-4.06 to -2.32) | -2.55 (-3.48 to -1.61) | -1.86 (-2.48 to -1.24) |
+| Quality of sleep (points) | 1.42 (1.30 to 1.55) | 1.19 (1.03 to 1.35) | 1.08 (0.92 to 1.24) |
+| Physical activity level | 7.10 (1.21 to 12.99) | 7.51 (2.44 to 12.59) | 8.52 (2.81 to 14.22) |
 
-### Sleep Disorder Category Breakdown
-<img src="images/sleep_disorder_pie.png" width="400">
+Physical activity has the least certain estimate. Its unadjusted interval includes zero when all 374 rows are used.
 
-### Correlation Matrix
-<img src="images/correlation_matrix.png" width="500">
+A simpler comparison splits people at the median sleep duration. Hedges' g is the gap between the groups in standard deviations:
 
----
+| Outcome | Hedges' g, 132 unique profiles | Hedges' g, all 374 rows |
+|---|---|---|
+| Stress level | -1.86 (-2.27 to -1.45) | -1.72 (-1.96 to -1.48) |
+| Heart rate | -0.84 (-1.20 to -0.48) | -0.84 (-1.05 to -0.63) |
+| Quality of sleep | 2.36 (1.92 to 2.80) | 2.43 (2.17 to 2.70) |
+| Physical activity level | 0.83 (0.47 to 1.18) | 0.74 (0.52 to 0.95) |
 
-## A/B Testing
+The gaps are about the same size either way, but the repeated rows make the intervals look narrower than they should. All the numbers are in [`results/`](results).
 
-Participants were split based on **median sleep duration**:
+## Choices behind the analysis
 
-- **Treatment Group**: Sleep ≥ median  
-- **Control Group**: Sleep < median  
+- **It is not an A/B test.** The first version of this project called it one. Splitting people by how long they already sleep is not random assignment, so the groups also differ in age, job and BMI.
+- **Repeated rows are counted once.** Ignoring the ID column, only 132 of the 374 rows are distinct, and one profile appears 13 times. The main results use the distinct profiles. A second run keeps every row and clusters the standard errors by profile.
+- **Effect sizes replace the ranking by t-statistic.** A t-statistic grows with sample size, so it can't say which gap is largest.
+- **Sleep stays continuous in the models.** A median split treats 7.1 and 7.2 hours as different and 7.2 and 8.5 as the same.
+- **BMI gets its own model.** It could be a confounder, or it could be a result of sleep, in which case adjusting for it hides part of the association. Showing both leaves that visible.
+- **Obesity stays a separate BMI group.** It covers only 7 profiles, but their mean heart rate is 84 bpm, against 72 for overweight and 70 for normal. Merging it with overweight would cut the heart rate estimate to about 1.0 bpm.
 
-We tested whether sleep duration affects:
+The models are linear regressions with HC3 robust standard errors. The p-values in `results/` include a Holm correction for testing four outcomes.
 
-- Stress Level
-- Heart Rate
-- Quality of Sleep
-- Physical Activity Level
+## Limitations
 
-Results were statistically tested using Welch's t-test.
+- The data is synthetic. LSE's data science course [describes it that way](https://lse-dsi.github.io/DS202/2025-2026/autumn-term/assessments/w08-summative-model-solution.html), and the many identical profiles fit that.
+- It is a single snapshot, so it can't show whether short sleep comes before stress or the other way round.
+- Caffeine, shift patterns, income and medical history are not recorded, so they can't be adjusted for.
+- Stress and sleep quality are ratings, treated here as numeric.
+- Some occupations barely vary in sleep duration, so they add little to the adjusted estimates. Occupations with fewer than five profiles are pooled.
 
-## Why Welch's T-Test?
+Answering the causal question would take a randomised trial, for example a sleep extension programme with stress measured before and after.
 
-We chose **Welch's t-test** over the standard Student's t-test because:
+## Run it
 
--  **Unequal sample sizes** between treatment and control groups
--  **Different variances** across health outcome variables
--  Welch’s t-test does **not assume equal variance or group size**
-- More **robust** for real-world, observational data like ours
+You need [uv](https://docs.astral.sh/uv/). The dataset is in the repo, so no Kaggle account is needed.
 
----
+```bash
+git clone https://github.com/cerenkasap/sleep-ab-test.git
+cd sleep-ab-test
+uv sync
+uv run python main.py   # writes results/ and the figure above
+uv run pytest
+```
 
-## A/B Test Results
+| Path | Contents |
+|---|---|
+| `src/analysis.py` | Data preparation, effect sizes and models |
+| `src/plots.py` | The figure |
+| `notebooks/eda.ipynb` | Exploratory charts |
+| `tests/` | Includes a simulation where adjustment has to remove a known confounder |
 
-We split the dataset into two groups based on **median sleep duration** and ran **Welch’s t-test** on each key metric:
-
-| Metric                   | T-statistic | P-value | Significant |
-|--------------------------|-------------|---------|---------|
-| Stress Level             | -16.299     | 0.0000  |  Yes    |
-| Heart Rate               | -7.962      | 0.0000  |  Yes    |
-| Quality of Sleep         | 23.309      | 0.0000  |  Yes    |
-| Physical Activity Level  | 7.068       | 0.0000  |  Yes    |
-
----
-## A/B Test Impact Ranking
-I ranked each metric based on the absolute value of the t-statistic — the higher the value, the stronger the observed effect from increased sleep duration.
-
-|  Rank | Metric                   | T-statistic | Interpretation                                                                 |
-|-----|---------------------------|-------------|--------------------------------------------------------------------------------|
-| 1 | **Quality of Sleep**      | **23.309**  | Most impacted — people who sleep more report **dramatically higher sleep quality**. |
-| 2 | **Stress Level**          | **-16.299** | Strong inverse relationship — **more sleep means lower stress**.              |
-| 3 | **Heart Rate**            | **-7.962**  | Moderate effect — **better sleep linked to lower resting heart rate**.        |
-| 4   | **Physical Activity Level** | **7.068**   | Still significant — **slightly higher physical activity** with more sleep.     |
-
----
-### Insights
-
-- **Sleep Quality** shows the **strongest positive effect** from longer sleep duration.
-- **Stress Levels** notably decrease with more sleep — highlighting mental health benefits.
-- **Heart Rate** and **Activity Level** also benefit, but with comparatively smaller effects.
----
-
-## Run It Yourself
-
-1. Clone the repo:
-   ```bash
-   git clone https://github.com/yourname/sleep-ab-test.git
-   cd sleep-ab-test
-   
-2. Add your **kaggle.json** file to the root.
-
-3. Install dependencies (recommended: uv):
-    ```bash
-   uv venv
-   uv pip install -r pyproject.toml
-   
-4. Run data download script:
-    ```bash
-   python src/download_data.py
-   
 ## Dataset
-[Sleep Health and Lifestyle Dataset – Kaggle](https://www.kaggle.com/datasets/uom190346a/sleep-health-and-lifestyle-dataset)
 
+[Sleep Health and Lifestyle Dataset](https://www.kaggle.com/datasets/uom190346a/sleep-health-and-lifestyle-dataset) by Laksika Tharmalingam, on Kaggle.
