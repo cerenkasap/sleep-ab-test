@@ -32,6 +32,27 @@ A simpler comparison splits people at the median sleep duration. Hedges' g is th
 
 The gaps are about the same size either way, but the repeated rows make the intervals look narrower than they should. All the numbers are in [`results/`](results).
 
+## How it works
+
+```mermaid
+flowchart TD
+    csv[("Kaggle CSV<br/>374 rows")] --> load["Merge BMI labels,<br/>flag identical profiles"]
+    load --> unique["Main results<br/>132 unique profiles"]
+    load --> all["Robustness check<br/>all 374 rows"]
+    unique --> analysis
+    all --> analysis
+
+    subgraph analysis ["Run on both versions"]
+        groups["Median split<br/>Hedges' g"]
+        models["Regression models<br/>unadjusted,<br/>adjusted,<br/>adjusted + BMI"]
+    end
+
+    analysis --> results[("Result tables<br/>results/")]
+    analysis --> figure["Figure from the<br/>main results"]
+```
+
+`main.py` runs every step. The regressions use HC3 standard errors for the unique profiles and clustered ones for all rows.
+
 ## Choices behind the analysis
 
 - **It is not an A/B test.** The first version of this project called it one. Splitting people by how long they already sleep is not random assignment, so the groups also differ in age, job and BMI.
